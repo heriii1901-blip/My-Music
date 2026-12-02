@@ -7,6 +7,9 @@ class SongTile extends StatelessWidget {
   final bool selectionMode;
   final bool selected;
   final VoidCallback onTap;
+  final bool showArtist; // true = tampilkan nama artis di bawah judul
+  final bool isFavorite;
+  final VoidCallback? onFavorite; // null = tombol hati disembunyikan
 
   const SongTile({
     super.key,
@@ -15,6 +18,9 @@ class SongTile extends StatelessWidget {
     required this.onTap,
     this.selectionMode = false,
     this.selected = false,
+    this.showArtist = false,
+    this.isFavorite = false,
+    this.onFavorite,
   });
 
   String _formatDuration(int ms) {
@@ -32,10 +38,10 @@ class SongTile extends StatelessWidget {
     return ListTile(
       onTap: onTap,
       selected: isPlaying,
-      // Kiri: cover lagu. Sementara placeholder, nanti diganti gambar dari coverR2Key.
+      // Kiri: cover lagu. Kalau belum ada, pakai placeholder.
       leading: ClipRRect(
         borderRadius: BorderRadius.circular(8),
-          child: song.coverBytes != null
+        child: song.coverBytes != null
             ? Image.memory(
                 song.coverBytes!,
                 width: 48,
@@ -62,18 +68,38 @@ class SongTile extends StatelessWidget {
             Icon(Icons.push_pin, size: 14, color: color.primary),
             const SizedBox(width: 4),
           ],
-          Text(_formatDuration(song.durationMs)),
+          Flexible(
+            child: Text(
+              showArtist
+                  ? '${song.artist} • ${_formatDuration(song.durationMs)}'
+                  : _formatDuration(song.durationMs),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
-      // Kanan: kotak centang saat mode pilih, selain itu status cloud/ceklis.
+      // Kanan: kotak centang saat mode pilih, selain itu ceklis cache + hati.
       trailing: selectionMode
           ? Checkbox(
               value: selected,
               onChanged: (_) => onTap(),
             )
-            : (cached
-              ? const Icon(Icons.check_circle, color: Colors.greenAccent)
-              : null),
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (cached)
+                  const Icon(Icons.check_circle, color: Colors.greenAccent),
+                if (onFavorite != null)
+                  IconButton(
+                    icon: Icon(
+                      isFavorite ? Icons.favorite : Icons.favorite_border,
+                      color: isFavorite ? Colors.pinkAccent : color.outline,
+                    ),
+                    onPressed: onFavorite,
+                  ),
+              ],
+            ),
     );
   }
 }
