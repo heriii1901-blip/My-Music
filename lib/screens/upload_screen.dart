@@ -11,7 +11,10 @@ import '../services/r2_service.dart';
 import '../widgets/generated_cover.dart';
 
 class UploadScreen extends StatefulWidget {
-  const UploadScreen({super.key});
+  // Nama artis yang sudah ada, buat pilihan cepat (masuk ke grup yang sama)
+  final List<String> existingArtists;
+
+  const UploadScreen({super.key, this.existingArtists = const []});
 
   @override
   State<UploadScreen> createState() => _UploadScreenState();
@@ -19,6 +22,7 @@ class UploadScreen extends StatefulWidget {
 
 class _UploadScreenState extends State<UploadScreen> {
   final _titleCtrl = TextEditingController();
+  final _artistCtrl = TextEditingController();
   final _coverKey = GlobalKey();
 
   PlatformFile? _file;
@@ -29,6 +33,7 @@ class _UploadScreenState extends State<UploadScreen> {
   @override
   void dispose() {
     _titleCtrl.dispose();
+    _artistCtrl.dispose();
     super.dispose();
   }
 
@@ -77,6 +82,9 @@ class _UploadScreenState extends State<UploadScreen> {
 
     final id = DateTime.now().microsecondsSinceEpoch.toString();
     final title = _titleCtrl.text.trim();
+    final artist = _artistCtrl.text.trim().isEmpty
+        ? 'Tidak diketahui'
+        : _artistCtrl.text.trim();
     final addedAt = DateTime.now();
 
     try {
@@ -92,7 +100,7 @@ class _UploadScreenState extends State<UploadScreen> {
       await R2Service().uploadSong(
         id: id,
         title: title,
-        artist: 'Tidak diketahui',
+        artist: artist,
         durationMs: durationMs,
         addedAt: addedAt,
         file: File(_file!.path!),
@@ -105,7 +113,7 @@ class _UploadScreenState extends State<UploadScreen> {
         Song(
           id: id,
           title: title,
-          artist: 'Tidak diketahui',
+          artist: artist,
           durationMs: durationMs,
           r2Key: 'songs/$id.mp3',
           coverBytes: coverBytes,
@@ -147,6 +155,32 @@ class _UploadScreenState extends State<UploadScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 16),
+
+            // 1b. Artis (nama sama = masuk grup yang sama)
+            TextField(
+              controller: _artistCtrl,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(
+                labelText: 'Artis / grup',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+            if (widget.existingArtists.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final a in widget.existingArtists)
+                    ActionChip(
+                      label: Text(a),
+                      onPressed: () => setState(() => _artistCtrl.text = a),
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: 16),
 
             // 2. Kotak upload MP3 (putus-putus, jadi garis penuh kalau sudah dipilih)
