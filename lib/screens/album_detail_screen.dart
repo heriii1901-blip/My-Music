@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/album.dart';
 import '../models/song.dart';
 import '../widgets/generated_cover.dart';
+import '../widgets/now_playing_bar.dart';
 import '../widgets/song_tile.dart';
 
 class AlbumDetailScreen extends StatefulWidget {
@@ -40,6 +41,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(a.name)),
+      bottomNavigationBar: const NowPlayingBar(),
       body: ListView(
         children: [
           Padding(
