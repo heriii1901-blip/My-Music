@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/artist_group.dart';
 import '../models/song.dart';
+import '../widgets/now_playing_bar.dart';
 import '../widgets/song_tile.dart';
 
 class GroupScreen extends StatefulWidget {
@@ -41,6 +42,7 @@ class _GroupScreenState extends State<GroupScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(widget.group.name)),
+      bottomNavigationBar: const NowPlayingBar(),
       body: ListView.builder(
         itemCount: songs.length,
         itemBuilder: (context, i) {
