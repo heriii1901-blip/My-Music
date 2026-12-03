@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/song.dart';
+import 'generated_cover.dart';
 
 class SongTile extends StatelessWidget {
   final Song song;
@@ -10,6 +11,7 @@ class SongTile extends StatelessWidget {
   final bool showArtist; // true = tampilkan nama artis di bawah judul
   final bool isFavorite;
   final VoidCallback? onFavorite; // null = tombol hati disembunyikan
+  final String? coverTitle; // judul buat cover otomatis (default: judul lagu)
 
   const SongTile({
     super.key,
@@ -21,6 +23,7 @@ class SongTile extends StatelessWidget {
     this.showArtist = false,
     this.isFavorite = false,
     this.onFavorite,
+    this.coverTitle,
   });
 
   String _formatDuration(int ms) {
@@ -38,22 +41,16 @@ class SongTile extends StatelessWidget {
     return ListTile(
       onTap: onTap,
       selected: isPlaying,
-      // Kiri: cover lagu. Kalau belum ada, pakai placeholder.
+      // Kiri: cover lagu. Kalau belum ada, cover otomatis dari judul.
       leading: ClipRRect(
         borderRadius: BorderRadius.circular(8),
-        child: song.coverBytes != null
-            ? Image.memory(
-                song.coverBytes!,
-                width: 48,
-                height: 48,
-                fit: BoxFit.cover,
-              )
-            : Container(
-                width: 48,
-                height: 48,
-                color: color.surfaceContainerHighest,
-                child: Icon(Icons.music_note, color: color.outline),
-              ),
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: song.coverBytes != null
+              ? Image.memory(song.coverBytes!, fit: BoxFit.cover)
+              : GeneratedCover(title: coverTitle ?? song.title),
+        ),
       ),
       title: Text(
         song.title,
