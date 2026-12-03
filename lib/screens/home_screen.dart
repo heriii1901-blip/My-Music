@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import '../models/artist_group.dart';
+import '../data/demo_data.dart';
+import '../models/album.dart';
 import '../models/song.dart';
 import '../services/r2_service.dart';
 import '../widgets/floating_nav_bar.dart';
-import 'favorites_screen.dart';
-import 'library_screen.dart';
+import 'albums_screen.dart';
+import 'song_folders_screen.dart';
 import 'upload_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -16,12 +17,13 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   List<Song> _songs = [];
+  List<Album> _albums = [];
   // TODO: simpan favorit permanen (mis. shared_preferences), sekarang hilang saat app ditutup
   final Set<String> _favoriteIds = {};
   bool _loading = true;
   String? _error;
   String? _playingId;
-  int _tab = 1; // 0 = lagu (favorit), 1 = list grup
+  int _tab = 1; // 0 = lagu (folder), 1 = album
 
   @override
   void initState() {
@@ -30,6 +32,20 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadLibrary() async {
+    // Mode contoh: tanpa R2/token, buat ngerevisi tampilan
+    if (kDemoMode) {
+      final albums = DemoData.albums();
+      setState(() {
+        _albums = albums;
+        _songs = [for (final a in albums) ...a.songs];
+        _favoriteIds
+          ..clear()
+          ..addAll(DemoData.favoriteIds(albums));
+        _loading = false;
+      });
+      return;
+    }
+
     setState(() {
       _loading = true;
       _error = null;
@@ -39,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       setState(() {
         _songs = songs;
+        _albums = Album.groupByArtist(songs);
         _loading = false;
       });
     } catch (e) {
@@ -51,14 +68,19 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openUpload() async {
-    final artists = ArtistGroup.from(_songs).map((g) => g.name).toList();
+    final artists = _albums.map((a) => a.artist).toSet().toList();
     final newSong = await Navigator.push<Song>(
       context,
       MaterialPageRoute(
         builder: (_) => UploadScreen(existingArtists: artists),
       ),
     );
-    if (newSong != null) setState(() => _songs.add(newSong));
+    if (newSong != null) {
+      setState(() {
+        _songs.add(newSong);
+        if (!kDemoMode) _albums = Album.groupByArtist(_songs);
+      });
+    }
   }
 
   void _toggleFavorite(Song song) {
@@ -90,20 +112,18 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    final favorites =
-        _songs.where((s) => _favoriteIds.contains(s.id)).toList();
-
     return IndexedStack(
       index: _tab,
       children: [
-        FavoritesScreen(
-          songs: favorites,
+        SongFoldersScreen(
+          songs: _songs,
+          favoriteIds: _favoriteIds,
           playingId: _playingId,
           onPlay: _onPlay,
           onToggleFavorite: _toggleFavorite,
         ),
-        LibraryScreen(
-          songs: _songs,
+        AlbumsScreen(
+          albums: _albums,
           playingId: _playingId,
           favoriteIds: _favoriteIds,
           onPlay: _onPlay,
