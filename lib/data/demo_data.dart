@@ -3,7 +3,7 @@ import '../models/song.dart';
 
 // true = pakai data contoh (tanpa token/R2) buat ngerevisi tampilan.
 // Ganti ke false kalau mau pakai lagu asli dari R2.
-const bool kDemoMode = true;
+const bool kDemoMode = false;
 
 class DemoData {
   static const _data = <(String, String, List<(String, int)>)>[
