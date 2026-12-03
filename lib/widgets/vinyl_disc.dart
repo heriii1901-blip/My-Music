@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import '../models/song.dart';
 import 'generated_cover.dart';
 
-/// Piringan hitam ala jadul: cover lagu di tengah (bentuk bulat) dengan
-/// cincin emas, alur hitam di sekelilingnya, berputar saat [spinning] = true.
-/// Begitu [spinning] jadi false, putarannya berhenti di posisi itu juga
-/// dan lanjut dari situ waktu diputar lagi.
+/// Piringan hitam besar di belakang, cover bulat yang lebih kecil menimpa di
+/// tengahnya, pinggiran putih tipis di sekeliling piringan.
+/// Berputar saat [spinning] = true. Begitu false, putarannya berhenti di
+/// sudut itu juga dan lanjut dari situ waktu diputar lagi.
 class VinylDisc extends StatefulWidget {
   final Song song;
   final bool spinning;
@@ -17,7 +17,7 @@ class VinylDisc extends StatefulWidget {
     super.key,
     required this.song,
     required this.spinning,
-    this.size = 56,
+    this.size = 72,
     this.holeColor = const Color(0xFF232227),
   });
 
@@ -57,7 +57,7 @@ class _VinylDiscState extends State<VinylDisc>
   @override
   Widget build(BuildContext context) {
     final s = widget.size;
-    final labelSize = s * 0.56;
+    final coverSize = s * 0.44; // jauh lebih kecil dari piringannya
     final song = widget.song;
 
     return RotationTransition(
@@ -68,15 +68,15 @@ class _VinylDiscState extends State<VinylDisc>
         child: Stack(
           alignment: Alignment.center,
           children: [
-            // Badan piringan + alur
+            // Piringan (belakang)
             CustomPaint(size: Size(s, s), painter: _DiscPainter()),
-            // Cover bulat + cincin emas
+            // Cover bulat (depan, menimpa tengah piringan)
             Container(
-              width: labelSize + 4,
-              height: labelSize + 4,
+              width: coverSize,
+              height: coverSize,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFC9A45C), width: 2),
+                border: Border.all(color: Colors.white70, width: 1.5),
               ),
               child: ClipOval(
                 child: song.coverBytes != null
@@ -86,12 +86,12 @@ class _VinylDiscState extends State<VinylDisc>
             ),
             // Lubang tengah
             Container(
-              width: s * 0.09,
-              height: s * 0.09,
+              width: s * 0.07,
+              height: s * 0.07,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: widget.holeColor,
-                border: Border.all(color: const Color(0xFFC9A45C), width: 1),
+                border: Border.all(color: Colors.white54, width: 1),
               ),
             ),
           ],
@@ -113,7 +113,7 @@ class _DiscPainter extends CustomPainter {
       r,
       Paint()
         ..shader = const RadialGradient(
-          colors: [Color(0xFF1C1C1E), Color(0xFF070707)],
+          colors: [Color(0xFF202023), Color(0xFF060606)],
         ).createShader(Rect.fromCircle(center: c, radius: r)),
     );
 
@@ -121,8 +121,8 @@ class _DiscPainter extends CustomPainter {
     final groove = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.6
-      ..color = Colors.white.withOpacity(0.09);
-    for (var g = r * 0.62; g < r * 0.95; g += r * 0.045) {
+      ..color = Colors.white.withOpacity(0.10);
+    for (var g = r * 0.52; g < r * 0.93; g += r * 0.05) {
       canvas.drawCircle(c, g, groove);
     }
 
@@ -134,10 +134,10 @@ class _DiscPainter extends CustomPainter {
         ..shader = SweepGradient(
           colors: [
             Colors.transparent,
-            Colors.white.withOpacity(0.16),
+            Colors.white.withOpacity(0.18),
             Colors.transparent,
             Colors.transparent,
-            Colors.white.withOpacity(0.16),
+            Colors.white.withOpacity(0.18),
             Colors.transparent,
           ],
           stops: const [0.0, 0.12, 0.25, 0.5, 0.62, 0.75],
@@ -145,14 +145,23 @@ class _DiscPainter extends CustomPainter {
         ).createShader(Rect.fromCircle(center: c, radius: r)),
     );
 
-    // Pinggiran piringan
+    // Siluet / pinggiran putih piringan
     canvas.drawCircle(
       c,
-      r - 0.75,
+      r - 0.8,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..color = const Color(0xFF3A3A3F),
+        ..strokeWidth = 1.6
+        ..color = Colors.white.withOpacity(0.9),
+    );
+    // Cincin putih tipis di sisi dalam
+    canvas.drawCircle(
+      c,
+      r * 0.95,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8
+        ..color = Colors.white.withOpacity(0.35),
     );
   }
 
