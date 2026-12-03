@@ -1,0 +1,7 @@
+name = "musikku"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+[[r2_buckets]]
+binding = "MUSIC_BUCKET"
+bucket_name = "musikku-bucket"
