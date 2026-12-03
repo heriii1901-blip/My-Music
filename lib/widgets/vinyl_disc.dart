@@ -57,7 +57,7 @@ class _VinylDiscState extends State<VinylDisc>
   @override
   Widget build(BuildContext context) {
     final s = widget.size;
-    final coverSize = s * 0.44; // jauh lebih kecil dari piringannya
+    final coverSize = s * 0.62; // cover besar, sisa piringan tinggal pinggiran
     final song = widget.song;
 
     return RotationTransition(
@@ -122,7 +122,7 @@ class _DiscPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.6
       ..color = Colors.white.withOpacity(0.10);
-    for (var g = r * 0.52; g < r * 0.93; g += r * 0.05) {
+    for (var g = r * 0.68; g < r * 0.93; g += r * 0.045) {
       canvas.drawCircle(c, g, groove);
     }
 
