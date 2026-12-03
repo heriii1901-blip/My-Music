@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/song.dart';
+import '../widgets/now_playing_bar.dart';
 import '../widgets/song_tile.dart';
 
 enum SongFolder { favorit, download }
@@ -48,6 +49,7 @@ class _SongListScreenState extends State<SongListScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(isFav ? 'Favorit' : 'Download')),
+      bottomNavigationBar: const NowPlayingBar(),
       body: Column(
         children: [
           Padding(
