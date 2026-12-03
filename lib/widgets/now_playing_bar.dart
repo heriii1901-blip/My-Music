@@ -1,22 +1,17 @@
 import 'package:flutter/material.dart';
 import '../player/fake_player.dart';
+import 'scrub_bar.dart';
 import 'ticker_text.dart';
 import 'vinyl_disc.dart';
 
 /// Kartu pemutar mengambang di bawah layar.
 /// Kiri: piringan muter. Kanan: judul (satu baris, geser kalau panjang),
-/// di bawahnya bar progres, lalu tombol prev / play-pause / next.
+/// di bawahnya bar progres yang bisa digeser, lalu tombol prev / play-pause / next.
 /// Kalau belum ada lagu yang diputar, kartu ini hilang.
 class NowPlayingBar extends StatelessWidget {
   const NowPlayingBar({super.key});
 
   static const _barColor = Color(0xFF232227);
-
-  static String _fmt(int ms) {
-    final d = Duration(milliseconds: ms);
-    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
-    return '${d.inMinutes}:$s';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,9 +30,9 @@ class NowPlayingBar extends StatelessWidget {
               : SafeArea(
                   top: false,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
                     child: Container(
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
                       decoration: BoxDecoration(
                         color: _barColor,
                         borderRadius: BorderRadius.circular(18),
@@ -56,10 +51,10 @@ class NowPlayingBar extends StatelessWidget {
                           VinylDisc(
                             song: song,
                             spinning: player.playing,
-                            size: 76,
+                            size: 64,
                             holeColor: _barColor,
                           ),
-                          const SizedBox(width: 14),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -74,54 +69,28 @@ class NowPlayingBar extends StatelessWidget {
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-                                // Bar progres + waktu
-                                ValueListenableBuilder<double>(
-                                  valueListenable: player.progress,
-                                  builder: (_, v, __) {
-                                    final total = song.durationMs;
-                                    final pos = (v * total).round();
-                                    final small = TextStyle(
-                                      fontSize: 10,
-                                      color: Colors.white.withOpacity(0.55),
-                                    );
-                                    return Row(
-                                      children: [
-                                        Text(_fmt(pos), style: small),
-                                        const SizedBox(width: 6),
-                                        Expanded(
-                                          child: ClipRRect(
-                                            borderRadius:
-                                                BorderRadius.circular(2),
-                                            child: LinearProgressIndicator(
-                                              value: v.clamp(0.0, 1.0),
-                                              minHeight: 3,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Text(_fmt(total), style: small),
-                                      ],
-                                    );
-                                  },
+                                // Bar progres bisa digeser (ala TikTok)
+                                ScrubBar(
+                                  progress: player.progress,
+                                  totalMs: song.durationMs,
+                                  onSeek: player.seek,
                                 ),
-                                const SizedBox(height: 2),
                                 // [ prev  play/pause  next ]
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    _btn(Icons.skip_previous_rounded, 28,
+                                    _btn(Icons.skip_previous_rounded, 24,
                                         player.previous),
-                                    const SizedBox(width: 6),
+                                    const SizedBox(width: 8),
                                     _btn(
                                       player.playing
                                           ? Icons.pause_rounded
                                           : Icons.play_arrow_rounded,
-                                      36,
+                                      30,
                                       player.toggle,
                                     ),
-                                    const SizedBox(width: 6),
-                                    _btn(Icons.skip_next_rounded, 28,
+                                    const SizedBox(width: 8),
+                                    _btn(Icons.skip_next_rounded, 24,
                                         player.next),
                                   ],
                                 ),
@@ -142,7 +111,7 @@ class NowPlayingBar extends StatelessWidget {
     return IconButton(
       iconSize: size,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 40, minHeight: 36),
+      constraints: const BoxConstraints(minWidth: 36, minHeight: 28),
       icon: Icon(icon),
       onPressed: onTap,
     );
