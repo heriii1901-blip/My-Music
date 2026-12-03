@@ -5,6 +5,9 @@ import '../models/song.dart';
 /// Pemutar PURA-PURA buat ngerevisi tampilan (tanpa suara, tanpa R2).
 /// Lagu "jalan" beneran: progres maju, habis lagu lanjut ke berikutnya, loop.
 /// Nanti kalau player asli ([PlayerController]) sudah dipasang, file ini dibuang.
+/// Satu pemutar buat seluruh app (dipakai HomeScreen dan semua halaman yang di-push)
+final FakePlayer fakePlayer = FakePlayer();
+
 class FakePlayer extends ChangeNotifier {
   static const _tick = Duration(milliseconds: 200);
 
