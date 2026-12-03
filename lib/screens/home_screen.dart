@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import '../data/demo_data.dart';
 import '../models/album.dart';
 import '../models/song.dart';
+import '../player/fake_player.dart';
 import '../services/r2_service.dart';
 import '../widgets/floating_nav_bar.dart';
+import '../widgets/now_playing_bar.dart';
 import 'albums_screen.dart';
 import 'song_folders_screen.dart';
 import 'upload_screen.dart';
@@ -22,15 +24,26 @@ class _HomeScreenState extends State<HomeScreen> {
   final Set<String> _favoriteIds = {};
   bool _loading = true;
   String? _error;
-  String? _playingId;
+  final FakePlayer _player = FakePlayer();
+  String? get _playingId => _player.current?.id;
   int _tab = 1; // 0 = lagu (folder), 1 = album
 
   @override
   void initState() {
     super.initState();
+    // Rebuild cuma saat lagu ganti / play-pause (progres punya notifier sendiri)
+    _player.addListener(() {
+      if (mounted) setState(() {});
+    });
     _loadLibrary();
   }
 
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+  
   Future<void> _loadLibrary() async {
     // Mode contoh: tanpa R2/token, buat ngerevisi tampilan
     if (kDemoMode) {
@@ -89,9 +102,9 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  // TODO: sambungkan ke PlayerController.play(song, queue)
+  // Sementara pakai pemutar pura-pura. TODO: ganti ke PlayerController.play(song, queue)
   void _onPlay(Song song, List<Song> queue) {
-    setState(() => _playingId = song.id);
+    _player.play(song, queue);
   }
 
   Widget _buildBody() {
@@ -135,8 +148,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final playing = _songs.where((s) => s.id == _playingId).firstOrNull;
-
     return Scaffold(
       appBar: AppBar(title: const Text('Musikku')),
       body: _buildBody(),
@@ -144,27 +155,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // TODO: ganti dengan MiniPlayer kalau player sudah tersambung
-            if (playing != null)
-              Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                child: Row(
-                  children: [
-                    const Icon(Icons.music_note),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        playing.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            NowPlayingBar(player: _player),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: FloatingNavBar(
