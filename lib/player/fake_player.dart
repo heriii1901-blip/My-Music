@@ -45,6 +45,14 @@ class FakePlayer extends ChangeNotifier {
     _setPlaying(!_playing);
   }
 
+  /// Lompat ke posisi [fraction] (0.0 - 1.0), dipanggil dari bar progres.
+  void seek(double fraction) {
+    if (_current == null) return;
+    final f = fraction.clamp(0.0, 1.0);
+    _posMs = f * _durationMs;
+    progress.value = f;
+  }
+
   void next() {
     if (_queue.isEmpty || _current == null) return;
     final i = _queue.indexWhere((s) => s.id == _current!.id);
