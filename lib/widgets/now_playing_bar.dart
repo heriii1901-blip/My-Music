@@ -1,20 +1,27 @@
 import 'package:flutter/material.dart';
 import '../player/fake_player.dart';
-import 'marquee_text.dart';
+import 'ticker_text.dart';
 import 'vinyl_disc.dart';
 
-/// Bar "lagi diputar" di bagian bawah: piringan muter di kiri,
-/// judul + artis + progres di tengah, prev/play/next di kanan.
-/// Kalau belum ada lagu yang diputar, bar ini hilang.
+/// Kartu pemutar mengambang di bawah layar.
+/// Kiri: piringan muter. Kanan: judul (satu baris, geser kalau panjang),
+/// di bawahnya bar progres, lalu tombol prev / play-pause / next.
+/// Kalau belum ada lagu yang diputar, kartu ini hilang.
 class NowPlayingBar extends StatelessWidget {
-  final FakePlayer player;
-
-  const NowPlayingBar({super.key, required this.player});
+  const NowPlayingBar({super.key});
 
   static const _barColor = Color(0xFF232227);
 
+  static String _fmt(int ms) {
+    final d = Duration(milliseconds: ms);
+    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '${d.inMinutes}:$s';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final player = fakePlayer;
+
     return ListenableBuilder(
       listenable: player,
       builder: (context, _) {
@@ -25,66 +32,102 @@ class NowPlayingBar extends StatelessWidget {
           alignment: Alignment.bottomCenter,
           child: song == null
               ? const SizedBox(width: double.infinity)
-              : Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Material(
-                    color: _barColor,
-                    elevation: 4,
-                    borderRadius: BorderRadius.circular(22),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
+              : SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: _barColor,
+                        borderRadius: BorderRadius.circular(18),
+                        border:
+                            Border.all(color: Colors.white.withOpacity(0.08)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.4),
+                            blurRadius: 14,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
                       child: Row(
                         children: [
                           VinylDisc(
                             song: song,
                             spinning: player.playing,
-                            size: 56,
+                            size: 76,
                             holeColor: _barColor,
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 14),
                           Expanded(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                MarqueeText(
+                                // Judul saja, satu baris, geser kalau panjang
+                                TickerText(
+                                  key: ValueKey(song.id),
                                   text: song.title,
                                   style: const TextStyle(
-                                      fontWeight: FontWeight.w600),
-                                ),
-                                Text(
-                                  song.artist,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.white.withOpacity(0.55),
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                                const SizedBox(height: 6),
+                                const SizedBox(height: 8),
+                                // Bar progres + waktu
                                 ValueListenableBuilder<double>(
                                   valueListenable: player.progress,
-                                  builder: (_, v, __) => ClipRRect(
-                                    borderRadius: BorderRadius.circular(2),
-                                    child: LinearProgressIndicator(
-                                      value: v.clamp(0.0, 1.0),
-                                      minHeight: 3,
+                                  builder: (_, v, __) {
+                                    final total = song.durationMs;
+                                    final pos = (v * total).round();
+                                    final small = TextStyle(
+                                      fontSize: 10,
+                                      color: Colors.white.withOpacity(0.55),
+                                    );
+                                    return Row(
+                                      children: [
+                                        Text(_fmt(pos), style: small),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(2),
+                                            child: LinearProgressIndicator(
+                                              value: v.clamp(0.0, 1.0),
+                                              minHeight: 3,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(_fmt(total), style: small),
+                                      ],
+                                    );
+                                  },
+                                ),
+                                const SizedBox(height: 2),
+                                // [ prev  play/pause  next ]
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    _btn(Icons.skip_previous_rounded, 28,
+                                        player.previous),
+                                    const SizedBox(width: 6),
+                                    _btn(
+                                      player.playing
+                                          ? Icons.pause_rounded
+                                          : Icons.play_arrow_rounded,
+                                      36,
+                                      player.toggle,
                                     ),
-                                  ),
+                                    const SizedBox(width: 6),
+                                    _btn(Icons.skip_next_rounded, 28,
+                                        player.next),
+                                  ],
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          _btn(Icons.skip_previous_rounded, 26, player.previous),
-                          _btn(
-                            player.playing
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                            32,
-                            player.toggle,
-                          ),
-                          _btn(Icons.skip_next_rounded, 26, player.next),
                         ],
                       ),
                     ),
@@ -99,7 +142,7 @@ class NowPlayingBar extends StatelessWidget {
     return IconButton(
       iconSize: size,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+      constraints: const BoxConstraints(minWidth: 40, minHeight: 36),
       icon: Icon(icon),
       onPressed: onTap,
     );
