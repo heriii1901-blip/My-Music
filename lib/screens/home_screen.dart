@@ -24,7 +24,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final Set<String> _favoriteIds = {};
   bool _loading = true;
   String? _error;
-  final FakePlayer _player = FakePlayer();
+  FakePlayer get _player => fakePlayer;
   String? get _playingId => _player.current?.id;
   int _tab = 1; // 0 = lagu (folder), 1 = album
 
@@ -40,7 +40,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    _player.dispose();
     super.dispose();
   }
   
@@ -155,7 +154,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            NowPlayingBar(player: _player),
+            const NowPlayingBar(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: FloatingNavBar(
