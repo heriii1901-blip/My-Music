@@ -28,12 +28,12 @@ class Song {
     this.localCachePath,
   });
 
-  Song copyWith({bool? isPinned, String? localCachePath}) {
+  Song copyWith({bool? isPinned, String? localCachePath, int? durationMs}) {
     return Song(
       id: id,
       title: title,
       artist: artist,
-      durationMs: durationMs,
+      durationMs: durationMs ?? this.durationMs,
       r2Key: r2Key,
       coverR2Key: coverR2Key,
       coverBytes: coverBytes,
