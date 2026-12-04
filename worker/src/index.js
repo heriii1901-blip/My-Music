@@ -123,6 +123,21 @@ export default {
       return new Response(obj.body, { status, headers });
     }
 
+    // Perbaiki durasi lagu (metadata saja, file tidak di-upload ulang)
+    if (request.method === 'PATCH' && isSong) {
+      const obj = await bucket.get(key);
+      if (!obj) return fail(404, 'Not found');
+      const meta = {
+        ...(obj.customMetadata || {}),
+        duration: request.headers.get('x-duration') || '0',
+      };
+      await bucket.put(key, obj.body, {
+        httpMetadata: obj.httpMetadata,
+        customMetadata: meta,
+      });
+      return json({ ok: true });
+    }
+
     // Hapus lagu sekaligus cover-nya dari R2
     if (request.method === 'DELETE' && isSong) {
       const id = key.slice('songs/'.length, -'.mp3'.length);
