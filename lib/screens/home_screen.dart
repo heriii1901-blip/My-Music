@@ -32,6 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     // Rebuild cuma saat lagu ganti / play-pause (progres punya notifier sendiri)
+    _player.onDuration = _fixDuration;
     _player.addListener(() {
       if (mounted) setState(() {});
     });
@@ -93,6 +94,23 @@ class _HomeScreenState extends State<HomeScreen> {
         if (!kDemoMode) _albums = Album.groupByArtist(_songs);
       });
     }
+  }
+
+  // Durasi di R2 bisa salah (hasil baca metadata). Begitu pemutar tahu durasi
+  // aslinya, perbaiki di list lalu simpan ke R2.
+  final Set<String> _fixedDurations = {};
+
+  void _fixDuration(String id, int realMs) {
+    if (kDemoMode || realMs <= 0 || _fixedDurations.contains(id)) return;
+    final i = _songs.indexWhere((s) => s.id == id);
+    if (i == -1) return;
+    if ((_songs[i].durationMs - realMs).abs() < 2000) return; // sudah benar
+    _fixedDurations.add(id);
+    setState(() {
+      _songs[i] = _songs[i].copyWith(durationMs: realMs);
+      _albums = Album.groupByArtist(_songs);
+    });
+    R2Service().updateDuration(id, realMs);
   }
 
   void _toggleFavorite(Song song) {
