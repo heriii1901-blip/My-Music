@@ -37,6 +37,16 @@ class R2Service {
     }));
   }
 
+  /// Perbaiki durasi lagu di R2 (metadata saja).
+  Future<void> updateDuration(String id, int durationMs) async {
+    try {
+      await http.patch(
+        Uri.parse(songUrl(id)),
+        headers: {...Config.authHeaders, 'x-duration': '$durationMs'},
+      );
+    } catch (_) {}
+  }
+
   Future<Uint8List?> _fetchCover(String id) async {
     try {
       final res = await http.get(
