@@ -5,8 +5,9 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:just_audio/just_audio.dart';
+import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 import '../models/song.dart';
+import '../services/cover_search.dart';
 import '../services/r2_service.dart';
 import '../widgets/generated_cover.dart';
 
@@ -29,6 +30,8 @@ class _UploadScreenState extends State<UploadScreen> {
   String? _coverTitle; // judul yang dipakai pas tombol generate ditekan
   int _variant = 0;
   bool _saving = false;
+  bool _searching = false;
+  Uint8List? _pickedCover; // cover asli hasil pilihan dari pencarian
 
   @override
   void dispose() {
@@ -59,16 +62,112 @@ class _UploadScreenState extends State<UploadScreen> {
 
   void _generateCover() {
     setState(() {
+      _pickedCover = null; // balik ke cover hasil generate
       if (_coverTitle != null) _variant++;
       _coverTitle = _titleCtrl.text.trim();
     });
   }
 
+  Future<void> _searchRealCover() async {
+    setState(() => _searching = true);
+    try {
+      final results = await CoverSearch.search(
+        _titleCtrl.text.trim(),
+        _artistCtrl.text.trim(),
+      );
+      if (!mounted) return;
+      if (results.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Cover asli tidak ketemu, coba ubah judul / artis'),
+          ),
+        );
+        return;
+      }
+
+      final picked = await showModalBottomSheet<CoverResult>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Pilih cover',
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: GridView.builder(
+                    shrinkWrap: true,
+                    itemCount: results.length,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      childAspectRatio: 0.72,
+                    ),
+                    itemBuilder: (ctx, i) {
+                      final r = results[i];
+                      return InkWell(
+                        onTap: () => Navigator.pop(ctx, r),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.network(
+                                  r.thumbUrl,
+                                  fit: BoxFit.cover,
+                                  width: double.infinity,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(r.album,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600)),
+                            Text(r.artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 10)),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      if (picked == null) return;
+
+      final bytes = await CoverSearch.downloadAsPng(picked.artUrl);
+      if (!mounted) return;
+      setState(() => _pickedCover = bytes);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Gagal ambil cover: $e')));
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
   Future<void> _save() async {
     setState(() => _saving = true);
 
-    Uint8List? coverBytes;
-    if (_coverTitle != null) {
+    Uint8List? coverBytes = _pickedCover;
+    if (coverBytes == null && _coverTitle != null) {
       final boundary =
           _coverKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
       if (boundary != null) {
@@ -90,12 +189,10 @@ class _UploadScreenState extends State<UploadScreen> {
     try {
       // Baca durasi asli dari file mp3
       var durationMs = 0;
-      final probe = AudioPlayer();
       try {
-        final d = await probe.setFilePath(_file!.path!);
-        durationMs = d?.inMilliseconds ?? 0;
+        final meta = readMetadata(File(_file!.path!), getImage: false);
+        durationMs = meta.duration?.inMilliseconds ?? 0;
       } catch (_) {}
-      await probe.dispose();
 
       await R2Service().uploadSong(
         id: id,
@@ -249,7 +346,9 @@ class _UploadScreenState extends State<UploadScreen> {
                   aspectRatio: 1,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(16),
-                    child: _coverTitle == null
+                    child: _pickedCover != null
+                        ? Image.memory(_pickedCover!, fit: BoxFit.cover)
+                        : _coverTitle == null
                         ? Container(
                             color: color.surfaceContainerHighest,
                             child: Column(
@@ -284,6 +383,21 @@ class _UploadScreenState extends State<UploadScreen> {
               ),
             ),
             const SizedBox(height: 32),
+
+            Center(
+              child: OutlinedButton.icon(
+                onPressed: _hasTitle && !_searching ? _searchRealCover : null,
+                icon: _searching
+                    ? const SizedBox(
+                        height: 16,
+                        width: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.image_search),
+                label: const Text('Cari cover asli'),
+              ),
+            ),
+            const SizedBox(height: 16),
 
             // Simpan
             FilledButton(
