@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/demo_data.dart';
 import '../models/album.dart';
 import '../models/song.dart';
-import '../player/fake_player.dart';
+import '../player/player_controller.dart';
 import '../services/r2_service.dart';
 import '../widgets/floating_nav_bar.dart';
 import '../widgets/now_playing_bar.dart';
@@ -24,7 +24,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final Set<String> _favoriteIds = {};
   bool _loading = true;
   String? _error;
-  FakePlayer get _player => fakePlayer;
+  PlayerController get _player => appPlayer;
   String? get _playingId => _player.current?.id;
   int _tab = 1; // 0 = lagu (folder), 1 = album
 
@@ -101,9 +101,18 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  // Sementara pakai pemutar pura-pura. TODO: ganti ke PlayerController.play(song, queue)
-  void _onPlay(Song song, List<Song> queue) {
-    _player.play(song, queue);
+  Future<void> _onPlay(Song song, List<Song> queue) async {
+    // Lagu yang sama diklik lagi -> play/pause
+    if (_player.current?.id == song.id) {
+      await _player.toggle();
+      return;
+    }
+    final err = await _player.play(song, queue);
+    if (err != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err)),
+      );
+    }
   }
 
   Widget _buildBody() {
