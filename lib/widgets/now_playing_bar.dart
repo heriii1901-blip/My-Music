@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../player/fake_player.dart';
+import '../player/player_controller.dart';
 import 'scrub_bar.dart';
 import 'ticker_text.dart';
 import 'vinyl_disc.dart';
@@ -15,7 +15,7 @@ class NowPlayingBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final player = fakePlayer;
+    final player = appPlayer;
 
     return ListenableBuilder(
       listenable: player,
