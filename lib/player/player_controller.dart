@@ -6,29 +6,54 @@ import '../config.dart';
 import '../models/song.dart';
 import '../services/r2_service.dart';
 
-class PlayerController {
+/// Satu pemutar buat seluruh app. Baru dibuat saat pertama dipakai,
+/// jadi JustAudioBackground.init di main() sudah jalan duluan.
+final PlayerController appPlayer = PlayerController();
+
+class PlayerController extends ChangeNotifier {
   final AudioPlayer player = AudioPlayer();
-  final ValueNotifier<Song?> current = ValueNotifier(null);
+
+  /// 0.0 - 1.0, dipisah dari notifyListeners biar yang rebuild cuma bar progres.
+  final ValueNotifier<double> progress = ValueNotifier(0);
+
   List<Song> _playlist = [];
+  Song? _current;
 
   // Dipanggil buat ngisi durasi asli lagu.
   void Function(String songId, int durationMs)? onDuration;
+
+  Song? get current => _current;
+  bool get playing => player.playing;
+  List<Song> get queue => _playlist;
 
   PlayerController() {
     // Loop terus: habis lagu terakhir balik ke lagu pertama
     player.setLoopMode(LoopMode.all);
 
-    // Lagu yang lagi main berubah (otomatis / next / prev / dari notifikasi)
+    // Lagu berubah (otomatis / next / prev / dari notifikasi)
     player.currentIndexStream.listen((i) {
       if (i != null && i >= 0 && i < _playlist.length) {
-        current.value = _playlist[i];
+        _current = _playlist[i];
+        progress.value = 0;
+        notifyListeners();
       }
     });
+
+    // Play / pause (termasuk dari notifikasi dan lock screen)
+    player.playingStream.listen((_) => notifyListeners());
 
     player.durationStream.listen((d) {
       final i = player.currentIndex;
       if (d != null && i != null && i >= 0 && i < _playlist.length) {
         onDuration?.call(_playlist[i].id, d.inMilliseconds);
+      }
+    });
+
+    player.positionStream.listen((pos) {
+      final total =
+          player.duration?.inMilliseconds ?? _current?.durationMs ?? 0;
+      if (total > 0) {
+        progress.value = (pos.inMilliseconds / total).clamp(0.0, 1.0);
       }
     });
   }
@@ -55,6 +80,9 @@ class PlayerController {
 
     try {
       _playlist = List.of(queue);
+      _current = song;
+      progress.value = 0;
+      notifyListeners();
       await player.setAudioSource(
         ConcatenatingAudioSource(
           children: [for (final s in queue) _sourceOf(s)],
@@ -62,7 +90,6 @@ class PlayerController {
         initialIndex: index,
         initialPosition: Duration.zero,
       );
-      current.value = song;
       player.play(); // tanpa await, future-nya baru selesai pas lagu habis
       return null;
     } catch (e) {
@@ -72,7 +99,13 @@ class PlayerController {
 
   Future<void> toggle() => player.playing ? player.pause() : player.play();
 
-  Future<void> seek(Duration position) => player.seek(position);
+  /// [fraction] 0.0 - 1.0, dipanggil dari bar progres.
+  Future<void> seek(double fraction) async {
+    final total = player.duration?.inMilliseconds ?? _current?.durationMs ?? 0;
+    if (total <= 0) return;
+    final f = fraction.clamp(0.0, 1.0);
+    await player.seek(Duration(milliseconds: (f * total).round()));
+  }
 
   Future<void> next() => player.seekToNext();
 
@@ -85,8 +118,10 @@ class PlayerController {
     }
   }
 
+  @override
   void dispose() {
     player.dispose();
-    current.dispose();
+    progress.dispose();
+    super.dispose();
   }
 }
