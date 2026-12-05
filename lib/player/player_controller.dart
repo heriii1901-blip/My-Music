@@ -99,6 +99,16 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> toggle() => player.playing ? player.pause() : player.play();
 
+  /// Kalau lagu [id] lagi diputar (mis. baru dihapus), hentikan pemutar.
+  Future<void> stopIf(String id) async {
+    if (_current?.id != id) return;
+    await player.stop();
+    _current = null;
+    _playlist = [];
+    progress.value = 0;
+    notifyListeners();
+  }
+
   /// [fraction] 0.0 - 1.0, dipanggil dari bar progres.
   Future<void> seek(double fraction) async {
     final total = player.duration?.inMilliseconds ?? _current?.durationMs ?? 0;
