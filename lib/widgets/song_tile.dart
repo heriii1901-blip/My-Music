@@ -12,6 +12,7 @@ class SongTile extends StatelessWidget {
   final bool isFavorite;
   final VoidCallback? onFavorite; // null = tombol hati disembunyikan
   final String? coverTitle; // judul buat cover otomatis (default: judul lagu)
+  final Widget? menu; // menu titik tiga (edit / pindah / hapus), opsional
 
   const SongTile({
     super.key,
@@ -24,6 +25,7 @@ class SongTile extends StatelessWidget {
     this.isFavorite = false,
     this.onFavorite,
     this.coverTitle,
+    this.menu,
   });
 
   String _formatDuration(int ms) {
@@ -95,6 +97,7 @@ class SongTile extends StatelessWidget {
                     ),
                     onPressed: onFavorite,
                   ),
+                if (menu != null) menu!,
               ],
             ),
     );
