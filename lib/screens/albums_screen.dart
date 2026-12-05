@@ -11,6 +11,9 @@ class AlbumsScreen extends StatefulWidget {
   final Set<String> favoriteIds;
   final void Function(Song song, List<Song> queue) onPlay;
   final void Function(Song song) onToggleFavorite;
+  final SongAction onRename;
+  final SongAction onMove;
+  final Future<String?> Function(Song song) onDelete;
 
   const AlbumsScreen({
     super.key,
@@ -19,6 +22,9 @@ class AlbumsScreen extends StatefulWidget {
     required this.favoriteIds,
     required this.onPlay,
     required this.onToggleFavorite,
+    required this.onRename,
+    required this.onMove,
+    required this.onDelete,
   });
 
   @override
@@ -38,6 +44,10 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
           favoriteIds: widget.favoriteIds,
           onPlay: widget.onPlay,
           onToggleFavorite: widget.onToggleFavorite,
+          allArtists: widget.albums.map((a) => a.artist).toSet().toList(),
+          onRename: widget.onRename,
+          onMove: widget.onMove,
+          onDelete: widget.onDelete,
         ),
       ),
     );
@@ -58,14 +68,24 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: TextField(
-            onChanged: (v) => setState(() => _query = v),
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.search),
-              hintText: 'Cari album, artis, atau lagu',
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: SizedBox(
+            height: 40,
+            child: TextField(
+              onChanged: (v) => setState(() => _query = v),
+              textAlignVertical: TextAlignVertical.center,
+              style: const TextStyle(fontSize: 14),
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                prefixIcon: const Icon(Icons.search, size: 20),
+                prefixIconConstraints:
+                    const BoxConstraints(minWidth: 40, minHeight: 40),
+                hintText: 'Cari album, artis, atau lagu',
+                hintStyle: const TextStyle(fontSize: 14),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ),
