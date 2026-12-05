@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/album.dart';
 import '../models/song.dart';
-import '../widgets/generated_cover.dart';
+import '../widgets/album_cover.dart';
 import 'album_detail_screen.dart';
 
 // Menu kanan: grid album persegi, 3 per baris. Ada kolom cari di atas.
@@ -14,6 +14,8 @@ class AlbumsScreen extends StatefulWidget {
   final SongAction onRename;
   final SongAction onMove;
   final Future<String?> Function(Song song) onDelete;
+  final Future<String?> Function(Song song) onDownload;
+  final Future<void> Function(Song song) onRemoveDownload;
 
   const AlbumsScreen({
     super.key,
@@ -25,6 +27,8 @@ class AlbumsScreen extends StatefulWidget {
     required this.onRename,
     required this.onMove,
     required this.onDelete,
+    required this.onDownload,
+    required this.onRemoveDownload,
   });
 
   @override
@@ -48,6 +52,8 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
           onRename: widget.onRename,
           onMove: widget.onMove,
           onDelete: widget.onDelete,
+          onDownload: widget.onDownload,
+          onRemoveDownload: widget.onRemoveDownload,
         ),
       ),
     );
@@ -160,7 +166,7 @@ class _AlbumTile extends StatelessWidget {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: GeneratedCover(title: album.name),
+                      child: AlbumCover(album: album),
                     ),
                     // Tombol play di kanan bawah cover
                     Positioned(
