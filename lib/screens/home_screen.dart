@@ -3,6 +3,8 @@ import '../data/demo_data.dart';
 import '../models/album.dart';
 import '../models/song.dart';
 import '../player/player_controller.dart';
+import '../services/download_service.dart';
+import '../services/notif_art.dart';
 import '../services/r2_service.dart';
 import '../widgets/floating_nav_bar.dart';
 import '../widgets/now_playing_bar.dart';
@@ -63,16 +65,38 @@ class _HomeScreenState extends State<HomeScreen> {
       _loading = true;
       _error = null;
     });
+    final dl = DownloadService.instance;
+    await dl.init(); // baca daftar lagu yang sudah di-download
     try {
-      final songs = await R2Service().fetchLibrary();
+      final fetched = await R2Service()
+          .fetchLibrary()
+          .timeout(const Duration(seconds: 20));
       if (!mounted) return;
+      final songs = dl.attach(fetched); // tandai yang sudah di-download
       setState(() {
         _songs = songs;
         _albums = Album.groupByArtist(songs);
         _loading = false;
       });
+      NotifArt.warmUp(songs);
     } catch (e) {
       if (!mounted) return;
+      final offline = dl.savedSongs();
+      if (offline.isNotEmpty) {
+        // Gak ada internet -> tampilkan lagu yang sudah di-download aja
+        setState(() {
+          _songs = offline;
+          _albums = Album.groupByArtist(offline);
+          _loading = false;
+        });
+        NotifArt.warmUp(offline);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Offline: cuma lagu yang sudah di-download'),
+          ),
+        );
+        return;
+      }
       setState(() {
         _error = '$e';
         _loading = false;
@@ -130,6 +154,24 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Future<String?> _downloadSong(Song song) async {
+    if (kDemoMode) return 'Download tidak tersedia di mode contoh';
+    final err = await DownloadService.instance.download(song);
+    if (err != null) return err;
+    _applyChange(
+      song.id,
+      (s) => s.copyWith(
+        localCachePath: DownloadService.instance.pathOf(song.id),
+      ),
+    );
+    return null;
+  }
+
+  Future<void> _removeDownload(Song song) async {
+    await DownloadService.instance.remove(song.id);
+    _applyChange(song.id, (s) => s.copyWith(clearLocalPath: true));
+  }
+
   // Tiga fungsi ini return null kalau sukses, atau pesan error.
   Future<String?> _renameSong(Song song, String newTitle) async {
     try {
@@ -137,6 +179,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       return '$e';
     }
+    DownloadService.instance.updateInfo(song.id, title: newTitle);
     _applyChange(song.id, (s) => s.copyWith(title: newTitle));
     return null;
   }
@@ -147,6 +190,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       return '$e';
     }
+    DownloadService.instance.updateInfo(song.id, artist: newArtist);
     _applyChange(song.id, (s) => s.copyWith(artist: newArtist));
     return null;
   }
@@ -157,6 +201,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       return '$e';
     }
+    await DownloadService.instance.remove(song.id);
     await _player.stopIf(song.id);
     if (!mounted) return null;
     setState(() {
@@ -218,6 +263,8 @@ class _HomeScreenState extends State<HomeScreen> {
           onRename: _renameSong,
           onMove: _moveSong,
           onDelete: _deleteSong,
+          onDownload: _downloadSong,
+          onRemoveDownload: _removeDownload,
         ),
       ],
     );
