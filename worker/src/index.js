@@ -2,7 +2,7 @@
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, PUT, DELETE, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, PUT, PATCH, DELETE, OPTIONS',
   'Access-Control-Allow-Headers':
     'Authorization, Content-Type, Range, x-title, x-artist, x-duration, x-added',
   'Access-Control-Expose-Headers': 'Content-Range, Accept-Ranges, Content-Length',
@@ -123,14 +123,15 @@ export default {
       return new Response(obj.body, { status, headers });
     }
 
-    // Perbaiki durasi lagu (metadata saja, file tidak di-upload ulang)
+    // Ubah metadata lagu (durasi / judul / artis). File tidak di-upload ulang.
     if (request.method === 'PATCH' && isSong) {
       const obj = await bucket.get(key);
       if (!obj) return fail(404, 'Not found');
-      const meta = {
-        ...(obj.customMetadata || {}),
-        duration: request.headers.get('x-duration') || '0',
-      };
+      const h = request.headers;
+      const meta = { ...(obj.customMetadata || {}) };
+      if (h.has('x-duration')) meta.duration = h.get('x-duration') || '0';
+      if (h.has('x-title')) meta.title = h.get('x-title') || '';
+      if (h.has('x-artist')) meta.artist = h.get('x-artist') || '';
       await bucket.put(key, obj.body, {
         httpMetadata: obj.httpMetadata,
         customMetadata: meta,
