@@ -4,6 +4,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import '../config.dart';
 import '../models/song.dart';
+import '../services/notif_art.dart';
 import '../services/r2_service.dart';
 
 /// Satu pemutar buat seluruh app. Baru dibuat saat pertama dipakai,
@@ -60,7 +61,12 @@ class PlayerController extends ChangeNotifier {
 
   // File lokal kalau ada, kalau nggak streaming dari R2 lewat Worker.
   AudioSource _sourceOf(Song s) {
-    final tag = MediaItem(id: s.id, title: s.title, artist: s.artist);
+    final tag = MediaItem(
+      id: s.id,
+      title: s.title,
+      artist: s.artist,
+      artUri: NotifArt.cached(s.id), // cover bulat buat notifikasi
+    );
     final path = s.localCachePath;
     if (path != null && File(path).existsSync()) {
       return AudioSource.file(path, tag: tag);
@@ -83,6 +89,8 @@ class PlayerController extends ChangeNotifier {
       _current = song;
       progress.value = 0;
       notifyListeners();
+      // Pastikan cover bulat lagu yang diketuk sudah jadi sebelum diputar
+      await NotifArt.forSong(song.id, song.coverBytes);
       await player.setAudioSource(
         ConcatenatingAudioSource(
           children: [for (final s in queue) _sourceOf(s)],
