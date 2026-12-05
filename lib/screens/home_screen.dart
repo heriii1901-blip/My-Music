@@ -119,6 +119,54 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  // Ubah satu lagu di list lalu susun ulang album.
+  void _applyChange(String id, Song Function(Song) change) {
+    if (!mounted) return;
+    final i = _songs.indexWhere((s) => s.id == id);
+    if (i == -1) return;
+    setState(() {
+      _songs[i] = change(_songs[i]);
+      if (!kDemoMode) _albums = Album.groupByArtist(_songs);
+    });
+  }
+
+  // Tiga fungsi ini return null kalau sukses, atau pesan error.
+  Future<String?> _renameSong(Song song, String newTitle) async {
+    try {
+      if (!kDemoMode) await R2Service().updateInfo(song.id, title: newTitle);
+    } catch (e) {
+      return '$e';
+    }
+    _applyChange(song.id, (s) => s.copyWith(title: newTitle));
+    return null;
+  }
+
+  Future<String?> _moveSong(Song song, String newArtist) async {
+    try {
+      if (!kDemoMode) await R2Service().updateInfo(song.id, artist: newArtist);
+    } catch (e) {
+      return '$e';
+    }
+    _applyChange(song.id, (s) => s.copyWith(artist: newArtist));
+    return null;
+  }
+
+  Future<String?> _deleteSong(Song song) async {
+    try {
+      if (!kDemoMode) await R2Service().deleteSong(song.id);
+    } catch (e) {
+      return '$e';
+    }
+    await _player.stopIf(song.id);
+    if (!mounted) return null;
+    setState(() {
+      _songs.removeWhere((s) => s.id == song.id);
+      _favoriteIds.remove(song.id);
+      if (!kDemoMode) _albums = Album.groupByArtist(_songs);
+    });
+    return null;
+  }
+
   Future<void> _onPlay(Song song, List<Song> queue) async {
     // Lagu yang sama diklik lagi -> play/pause
     if (_player.current?.id == song.id) {
@@ -167,6 +215,9 @@ class _HomeScreenState extends State<HomeScreen> {
           favoriteIds: _favoriteIds,
           onPlay: _onPlay,
           onToggleFavorite: _toggleFavorite,
+          onRename: _renameSong,
+          onMove: _moveSong,
+          onDelete: _deleteSong,
         ),
       ],
     );
