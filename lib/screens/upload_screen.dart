@@ -24,10 +24,11 @@ class UploadScreen extends StatefulWidget {
 class _UploadScreenState extends State<UploadScreen> {
   final _titleCtrl = TextEditingController();
   final _artistCtrl = TextEditingController();
+  final _artistSearchCtrl = TextEditingController();
   final _coverKey = GlobalKey();
 
   PlatformFile? _file;
-  String? _coverTitle; // judul yang dipakai pas tombol generate ditekan
+  bool _artistOpen = false; // daftar artis lagi kebuka atau nggak
   int _variant = 0;
   bool _saving = false;
   bool _searching = false;
@@ -37,6 +38,7 @@ class _UploadScreenState extends State<UploadScreen> {
   void dispose() {
     _titleCtrl.dispose();
     _artistCtrl.dispose();
+    _artistSearchCtrl.dispose();
     super.dispose();
   }
 
@@ -63,9 +65,138 @@ class _UploadScreenState extends State<UploadScreen> {
   void _generateCover() {
     setState(() {
       _pickedCover = null; // balik ke cover hasil generate
-      if (_coverTitle != null) _variant++;
-      _coverTitle = _titleCtrl.text.trim();
+      _variant++;
     });
+  }
+
+  void _pickArtist(String name) {
+    setState(() {
+      _artistCtrl.text = name;
+      _artistOpen = false;
+      _artistSearchCtrl.clear();
+    });
+  }
+
+  // Kotak "Pilih artis/grup": ketuk buat buka daftar + kolom cari
+  Widget _buildArtistPicker(ColorScheme color) {
+    final selected = _artistCtrl.text.trim();
+    final q = _artistSearchCtrl.text.trim();
+    final ql = q.toLowerCase();
+    final matches = widget.existingArtists
+        .where((a) => a.toLowerCase().contains(ql))
+        .toList();
+    final exists = widget.existingArtists.any((a) => a.toLowerCase() == ql);
+
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: color.outline),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() => _artistOpen = !_artistOpen),
+            child: Padding(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      selected.isEmpty ? 'Pilih artis/grup' : selected,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: selected.isEmpty
+                            ? FontWeight.w400
+                            : FontWeight.w600,
+                        color: selected.isEmpty
+                            ? color.onSurfaceVariant
+                            : color.onSurface,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    _artistOpen
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: color.outline,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            alignment: Alignment.topCenter,
+            child: !_artistOpen
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          height: 40,
+                          child: TextField(
+                            controller: _artistSearchCtrl,
+                            onChanged: (_) => setState(() {}),
+                            textCapitalization: TextCapitalization.words,
+                            textAlignVertical: TextAlignVertical.center,
+                            style: const TextStyle(fontSize: 14),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12),
+                              prefixIcon: const Icon(Icons.search, size: 20),
+                              prefixIconConstraints: const BoxConstraints(
+                                  minWidth: 40, minHeight: 40),
+                              hintText: 'Cari atau tulis artis baru',
+                              hintStyle: const TextStyle(fontSize: 14),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 220),
+                          child: ListView(
+                            shrinkWrap: true,
+                            padding: EdgeInsets.zero,
+                            children: [
+                              if (q.isNotEmpty && !exists)
+                                ListTile(
+                                  dense: true,
+                                  leading:
+                                      const Icon(Icons.add_circle_outline),
+                                  title: Text('Tambah "$q"'),
+                                  onTap: () => _pickArtist(q),
+                                ),
+                              for (final a in matches)
+                                ListTile(
+                                  dense: true,
+                                  title: Text(a),
+                                  trailing: a.toLowerCase() ==
+                                          selected.toLowerCase()
+                                      ? const Icon(Icons.check, size: 18)
+                                      : null,
+                                  onTap: () => _pickArtist(a),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _searchRealCover() async {
@@ -167,7 +298,7 @@ class _UploadScreenState extends State<UploadScreen> {
     setState(() => _saving = true);
 
     Uint8List? coverBytes = _pickedCover;
-    if (coverBytes == null && _coverTitle != null) {
+      if (coverBytes == null) {
       final boundary =
           _coverKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
       if (boundary != null) {
@@ -254,30 +385,8 @@ class _UploadScreenState extends State<UploadScreen> {
             ),
             const SizedBox(height: 16),
 
-            // 1b. Artis (nama sama = masuk grup yang sama)
-            TextField(
-              controller: _artistCtrl,
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: 'Artis / grup',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-            if (widget.existingArtists.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final a in widget.existingArtists)
-                    ActionChip(
-                      label: Text(a),
-                      onPressed: () => setState(() => _artistCtrl.text = a),
-                    ),
-                ],
-              ),
-            ],
+            // 1b. Artis / grup: ketuk buat buka daftar (ada kolom cari)
+            _buildArtistPicker(color),
             const SizedBox(height: 16),
 
             // 2. Kotak upload MP3 (putus-putus, jadi garis penuh kalau sudah dipilih)
@@ -290,7 +399,7 @@ class _UploadScreenState extends State<UploadScreen> {
                   dashed: _file == null,
                 ),
                 child: SizedBox(
-                  height: 180,
+                  height: 120,
                   width: double.infinity,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -315,7 +424,7 @@ class _UploadScreenState extends State<UploadScreen> {
                               const SizedBox(height: 8),
                               Text(
                                 _file!.name,
-                                maxLines: 2,
+                                maxLines: 1,
                                 textAlign: TextAlign.center,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -346,26 +455,15 @@ class _UploadScreenState extends State<UploadScreen> {
                   aspectRatio: 1,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(16),
-                    child: _pickedCover != null
+                      child: _pickedCover != null
                         ? Image.memory(_pickedCover!, fit: BoxFit.cover)
-                        : _coverTitle == null
-                        ? Container(
-                            color: color.surfaceContainerHighest,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.image_outlined,
-                                    size: 48, color: color.outline),
-                                const SizedBox(height: 8),
-                                Text('Belum ada cover',
-                                    style: TextStyle(color: color.outline)),
-                              ],
-                            ),
-                          )
                         : RepaintBoundary(
                             key: _coverKey,
                             child: GeneratedCover(
-                              title: _coverTitle!,
+                              // belum ada judul -> cover contoh dulu
+                              title: _hasTitle
+                                  ? _titleCtrl.text.trim()
+                                  : 'Judul lagu',
                               variant: _variant,
                             ),
                           ),
@@ -376,10 +474,9 @@ class _UploadScreenState extends State<UploadScreen> {
             const SizedBox(height: 12),
             Center(
               child: FilledButton.tonalIcon(
-                onPressed: _hasTitle ? _generateCover : null,
+                onPressed: _generateCover,
                 icon: const Icon(Icons.auto_awesome),
-                label: Text(
-                    _coverTitle == null ? 'Generate cover' : 'Generate ulang'),
+                label: const Text('Generate ulang'),
               ),
             ),
             const SizedBox(height: 32),
