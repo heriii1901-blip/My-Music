@@ -59,7 +59,7 @@ class _SongListScreenState extends State<SongListScreen> {
               child: Text(
                 isFav
                     ? 'Diputar lewat streaming, butuh internet'
-                    : 'Tersimpan di HP, bisa diputar tanpa internet',
+                    : 'Tersimpan di dalam app, bisa diputar tanpa internet. Hilang kalau app dihapus',
                 style: TextStyle(fontSize: 12, color: outline),
               ),
             ),
