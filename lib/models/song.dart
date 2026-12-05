@@ -34,6 +34,7 @@ class Song {
     int? durationMs,
     String? title,
     String? artist,
+    bool clearLocalPath = false, // true = hapus penanda "sudah di-download"
   }) {
     return Song(
       id: id,
@@ -45,7 +46,8 @@ class Song {
       coverBytes: coverBytes,
       addedAt: addedAt,
       isPinned: isPinned ?? this.isPinned,
-      localCachePath: localCachePath ?? this.localCachePath,
+      localCachePath:
+          clearLocalPath ? null : (localCachePath ?? this.localCachePath),
     );
   }
 
