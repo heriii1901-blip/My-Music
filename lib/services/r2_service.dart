@@ -47,6 +47,32 @@ class R2Service {
     } catch (_) {}
   }
 
+  /// Ubah judul dan/atau artis lagu di R2 (metadata saja).
+  Future<void> updateInfo(String id, {String? title, String? artist}) async {
+    final res = await http.patch(
+      Uri.parse(songUrl(id)),
+      headers: {
+        ...Config.authHeaders,
+        if (title != null) 'x-title': Uri.encodeComponent(title),
+        if (artist != null) 'x-artist': Uri.encodeComponent(artist),
+      },
+    );
+    if (res.statusCode != 200) {
+      throw Exception('Gagal simpan perubahan (${res.statusCode})');
+    }
+  }
+
+  /// Hapus lagu + cover-nya dari R2.
+  Future<void> deleteSong(String id) async {
+    final res = await http.delete(
+      Uri.parse(songUrl(id)),
+      headers: Config.authHeaders,
+    );
+    if (res.statusCode != 200) {
+      throw Exception('Gagal hapus lagu (${res.statusCode})');
+    }
+  }
+
   Future<Uint8List?> _fetchCover(String id) async {
     try {
       final res = await http.get(
