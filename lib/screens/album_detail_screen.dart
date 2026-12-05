@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import '../models/album.dart';
 import '../models/song.dart';
+import '../services/download_service.dart';
+import '../widgets/album_cover.dart';
 import '../widgets/artist_picker_sheet.dart';
-import '../widgets/generated_cover.dart';
 import '../widgets/now_playing_bar.dart';
 import '../widgets/song_tile.dart';
 
@@ -19,6 +20,8 @@ class AlbumDetailScreen extends StatefulWidget {
   final SongAction onRename; // value = judul baru
   final SongAction onMove; // value = nama artis tujuan
   final Future<String?> Function(Song song) onDelete;
+  final Future<String?> Function(Song song) onDownload; // null = sukses
+  final Future<void> Function(Song song) onRemoveDownload;
 
   const AlbumDetailScreen({
     super.key,
@@ -31,6 +34,8 @@ class AlbumDetailScreen extends StatefulWidget {
     required this.onRename,
     required this.onMove,
     required this.onDelete,
+    required this.onDownload,
+    required this.onRemoveDownload,
   });
 
   @override
@@ -48,6 +53,9 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
     _songs = List.of(widget.album.songs);
   }
 
+  bool get _allDownloaded =>
+      _songs.isNotEmpty && _songs.every((s) => s.localCachePath != null);
+
   void _snack(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
@@ -56,6 +64,56 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
     setState(() => _songs.removeWhere((x) => x.id == s.id));
     if (_songs.isEmpty) Navigator.pop(context);
   }
+
+  // ---- Download ----
+
+  Future<String?> _download(Song s) async {
+    final err = await widget.onDownload(s);
+    if (!mounted) return err;
+    if (err == null) {
+      setState(() {
+        final i = _songs.indexWhere((x) => x.id == s.id);
+        if (i != -1) {
+          _songs[i] = _songs[i].copyWith(
+            localCachePath: DownloadService.instance.pathOf(s.id),
+          );
+        }
+      });
+    }
+    return err;
+  }
+
+  Future<void> _downloadOne(Song s) async {
+    final err = await _download(s);
+    if (err != null && mounted) _snack(err);
+  }
+
+  Future<void> _downloadAll() async {
+    final todo = _songs.where((s) => s.localCachePath == null).toList();
+    if (todo.isEmpty) return;
+    _snack('Download ${todo.length} lagu...');
+    var failed = 0;
+    for (final s in todo) {
+      if (!mounted) return;
+      final err = await _download(s);
+      if (err != null) failed++;
+    }
+    if (!mounted) return;
+    _snack(failed == 0
+        ? 'Semua lagu sudah di-download'
+        : '$failed lagu gagal di-download');
+  }
+
+  Future<void> _removeDownload(Song s) async {
+    await widget.onRemoveDownload(s);
+    if (!mounted) return;
+    setState(() {
+      final i = _songs.indexWhere((x) => x.id == s.id);
+      if (i != -1) _songs[i] = _songs[i].copyWith(clearLocalPath: true);
+    });
+  }
+
+  // ---- Edit / pindah / hapus ----
 
   Future<void> _rename(Song s) async {
     final ctrl = TextEditingController(text: s.title);
@@ -142,40 +200,83 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
     _removeLocal(s);
   }
 
-  Widget _menu(Song s) {
-    return PopupMenuButton<String>(
-      icon: Icon(Icons.more_vert, color: Theme.of(context).colorScheme.outline),
-      onSelected: (v) {
-        if (v == 'rename') _rename(s);
-        if (v == 'move') _move(s);
-        if (v == 'delete') _delete(s);
+  // Kanan tiap lagu: tombol download (atau loading) + menu titik tiga
+  Widget _actions(Song s) {
+    final outline = Theme.of(context).colorScheme.outline;
+    final downloaded = s.localCachePath != null;
+
+    return ValueListenableBuilder<Set<String>>(
+      valueListenable: DownloadService.instance.busy,
+      builder: (context, busy, _) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (busy.contains(s.id))
+              const SizedBox(
+                width: 48,
+                height: 48,
+                child: Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              )
+            else if (!downloaded)
+              IconButton(
+                tooltip: 'Download',
+                icon: Icon(Icons.download_rounded, color: outline),
+                onPressed: () => _downloadOne(s),
+              ),
+            PopupMenuButton<String>(
+              icon: Icon(Icons.more_vert, color: outline),
+              onSelected: (v) {
+                if (v == 'rename') _rename(s);
+                if (v == 'move') _move(s);
+                if (v == 'undownload') _removeDownload(s);
+                if (v == 'delete') _delete(s);
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  value: 'rename',
+                  child: Row(children: [
+                    Icon(Icons.edit_outlined, size: 20),
+                    SizedBox(width: 12),
+                    Text('Edit nama'),
+                  ]),
+                ),
+                const PopupMenuItem(
+                  value: 'move',
+                  child: Row(children: [
+                    Icon(Icons.drive_file_move_outlined, size: 20),
+                    SizedBox(width: 12),
+                    Text('Pindah artis/grup'),
+                  ]),
+                ),
+                if (downloaded)
+                  const PopupMenuItem(
+                    value: 'undownload',
+                    child: Row(children: [
+                      Icon(Icons.cloud_off_outlined, size: 20),
+                      SizedBox(width: 12),
+                      Text('Hapus download'),
+                    ]),
+                  ),
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: Row(children: [
+                    Icon(Icons.delete_outline,
+                        size: 20, color: Colors.redAccent),
+                    SizedBox(width: 12),
+                    Text('Hapus', style: TextStyle(color: Colors.redAccent)),
+                  ]),
+                ),
+              ],
+            ),
+          ],
+        );
       },
-      itemBuilder: (_) => const [
-        PopupMenuItem(
-          value: 'rename',
-          child: Row(children: [
-            Icon(Icons.edit_outlined, size: 20),
-            SizedBox(width: 12),
-            Text('Edit nama'),
-          ]),
-        ),
-        PopupMenuItem(
-          value: 'move',
-          child: Row(children: [
-            Icon(Icons.drive_file_move_outlined, size: 20),
-            SizedBox(width: 12),
-            Text('Pindah artis/grup'),
-          ]),
-        ),
-        PopupMenuItem(
-          value: 'delete',
-          child: Row(children: [
-            Icon(Icons.delete_outline, size: 20, color: Colors.redAccent),
-            SizedBox(width: 12),
-            Text('Hapus', style: TextStyle(color: Colors.redAccent)),
-          ]),
-        ),
-      ],
     );
   }
 
@@ -198,7 +299,10 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                   child: SizedBox(
                     width: 120,
                     height: 120,
-                    child: GeneratedCover(title: a.name),
+                    child: AlbumCover(
+                      album: Album(
+                          name: a.name, artist: a.artist, songs: _songs),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -223,15 +327,28 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
                         style: TextStyle(fontSize: 12, color: outline),
                       ),
                       const SizedBox(height: 12),
-                      FilledButton.icon(
-                        onPressed: _songs.isEmpty
-                            ? null
-                            : () {
-                                setState(() => _playingId = _songs.first.id);
-                                widget.onPlay(_songs.first, _songs);
-                              },
-                        icon: const Icon(Icons.play_arrow_rounded),
-                        label: const Text('Putar'),
+                      Row(
+                        children: [
+                          FilledButton.icon(
+                            onPressed: _songs.isEmpty
+                                ? null
+                                : () {
+                                    setState(
+                                        () => _playingId = _songs.first.id);
+                                    widget.onPlay(_songs.first, _songs);
+                                  },
+                            icon: const Icon(Icons.play_arrow_rounded),
+                            label: const Text('Putar'),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton.filledTonal(
+                            tooltip: 'Download semua',
+                            onPressed: _allDownloaded ? null : _downloadAll,
+                            icon: Icon(_allDownloaded
+                                ? Icons.download_done_rounded
+                                : Icons.download_rounded),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -246,7 +363,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
               coverTitle: a.name,
               isPlaying: song.id == _playingId,
               isFavorite: widget.favoriteIds.contains(song.id),
-              menu: _menu(song),
+              menu: _actions(song),
               onTap: () {
                 setState(() => _playingId = song.id);
                 widget.onPlay(song, _songs);
