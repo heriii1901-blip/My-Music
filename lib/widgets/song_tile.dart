@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/song.dart';
+import '../services/duration_fixer.dart';
 import 'generated_cover.dart';
 
 class SongTile extends StatelessWidget {
@@ -68,12 +69,18 @@ class SongTile extends StatelessWidget {
             const SizedBox(width: 4),
           ],
           Flexible(
-            child: Text(
-              showArtist
-                  ? '${song.artist} • ${_formatDuration(song.durationMs)}'
-                  : _formatDuration(song.durationMs),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            child: ValueListenableBuilder<Map<String, int>>(
+              valueListenable: DurationFixer.fixed,
+              builder: (context, fixed, _) {
+                final ms = fixed[song.id] ?? song.durationMs;
+                return Text(
+                  showArtist
+                      ? '${song.artist} • ${_formatDuration(ms)}'
+                      : _formatDuration(ms),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                );
+              },
             ),
           ),
         ],
