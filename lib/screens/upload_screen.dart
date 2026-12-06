@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 import '../models/song.dart';
 import '../services/cover_search.dart';
+import '../services/mp3_duration.dart';
 import '../services/r2_service.dart';
 import '../widgets/generated_cover.dart';
 
@@ -319,11 +320,17 @@ class _UploadScreenState extends State<UploadScreen> {
 
     try {
       // Baca durasi asli dari file mp3
+      // Durasi dihitung sendiri (library metadata sempat salah x2)
       var durationMs = 0;
       try {
-        final meta = readMetadata(File(_file!.path!), getImage: false);
-        durationMs = meta.duration?.inMilliseconds ?? 0;
+        durationMs = await Mp3Duration.fromFile(File(_file!.path!)) ?? 0;
       } catch (_) {}
+      if (durationMs == 0) {
+        try {
+          final meta = readMetadata(File(_file!.path!), getImage: false);
+          durationMs = meta.duration?.inMilliseconds ?? 0;
+        } catch (_) {}
+      }
 
       await R2Service().uploadSong(
         id: id,
