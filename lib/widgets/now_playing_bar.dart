@@ -73,11 +73,21 @@ class NowPlayingBar extends StatelessWidget {
                                 // Bar progres bisa digeser (ala TikTok)
                                 ValueListenableBuilder<Map<String, int>>(
                                   valueListenable: DurationFixer.fixed,
-                                  builder: (context, fixed, _) => ScrubBar(
-                                    progress: player.progress,
-                                    totalMs:
-                                        fixed[song.id] ?? song.durationMs,
-                                    onSeek: player.seek,
+                                  builder: (context, fixed, _) =>
+                                      StreamBuilder<Duration?>(
+                                    stream: player.player.durationStream,
+                                    builder: (_, snap) {
+                                      final real =
+                                          snap.data?.inMilliseconds ?? 0;
+                                      return ScrubBar(
+                                        progress: player.progress,
+                                        totalMs: real > 0
+                                            ? real
+                                            : (fixed[song.id] ??
+                                                song.durationMs),
+                                        onSeek: player.seek,
+                                      );
+                                    },
                                   ),
                                 ),
                                 // [ prev  play/pause  next ]
