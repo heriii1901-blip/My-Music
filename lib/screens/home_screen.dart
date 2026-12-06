@@ -4,6 +4,7 @@ import '../models/album.dart';
 import '../models/song.dart';
 import '../player/player_controller.dart';
 import '../services/download_service.dart';
+import '../services/duration_fixer.dart';
 import '../services/notif_art.dart';
 import '../services/r2_service.dart';
 import '../widgets/floating_nav_bar.dart';
@@ -79,6 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _loading = false;
       });
       NotifArt.warmUp(songs);
+      DurationFixer.checkAll(songs); // benerin durasi lagu lama di latar belakang
     } catch (e) {
       if (!mounted) return;
       final offline = dl.savedSongs();
@@ -130,6 +132,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (i == -1) return;
     if ((_songs[i].durationMs - realMs).abs() < 2000) return; // sudah benar
     _fixedDurations.add(id);
+    DurationFixer.set(id, realMs); // list & bar pemutar langsung ikut berubah
     setState(() {
       _songs[i] = _songs[i].copyWith(durationMs: realMs);
       _albums = Album.groupByArtist(_songs);
