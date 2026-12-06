@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../player/player_controller.dart';
+import '../services/duration_fixer.dart';
 import 'scrub_bar.dart';
 import 'ticker_text.dart';
 import 'vinyl_disc.dart';
@@ -70,10 +71,14 @@ class NowPlayingBar extends StatelessWidget {
                                   ),
                                 ),
                                 // Bar progres bisa digeser (ala TikTok)
-                                ScrubBar(
-                                  progress: player.progress,
-                                  totalMs: song.durationMs,
-                                  onSeek: player.seek,
+                                ValueListenableBuilder<Map<String, int>>(
+                                  valueListenable: DurationFixer.fixed,
+                                  builder: (context, fixed, _) => ScrubBar(
+                                    progress: player.progress,
+                                    totalMs:
+                                        fixed[song.id] ?? song.durationMs,
+                                    onSeek: player.seek,
+                                  ),
                                 ),
                                 // [ prev  play/pause  next ]
                                 Row(
